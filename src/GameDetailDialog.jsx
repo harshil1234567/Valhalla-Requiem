@@ -37,8 +37,18 @@ function GameDetailDialog({ game, existingReview, onClose, onSubmitReview }) {
             <div className="detail-section-title"><span>THE CHRONICLE</span><small>HAND-WRITTEN GAME GUIDE</small></div>
             <p className="detail-description">{game.description}</p>
             <div className="detail-screenshots">
-              <div className="detail-section-title"><span>THE GAME</span><small>STEAM STORE ARTWORK</small></div>
-              <div className="screenshot-strip"><img src={game.cover} alt={`${game.name} artwork`} /></div>
+              <div className="detail-section-title"><span>IN-GAME SCREENSHOTS</span><small>SCENES FROM THE GAME</small></div>
+              <div className="screenshot-strip">
+                {game.screenshots.map((screenshot, index) => (
+                  <img
+                    key={screenshot}
+                    src={screenshot}
+                    alt={`${game.name} in-game screenshot ${index + 1}`}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                ))}
+              </div>
             </div>
           </div>
 
