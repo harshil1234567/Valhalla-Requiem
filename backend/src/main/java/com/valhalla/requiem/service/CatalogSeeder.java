@@ -22,7 +22,7 @@ public class CatalogSeeder implements CommandLineRunner {
             game("cyberpunk-2077", "CYBERPUNK 2077", "CD PROJEKT RED", "Open World", 86, 6217, 2020, "1091500", "Night City is a promise you already know it cannot keep.", false, List.of("Steam", "GOG", "PlayStation")),
             game("god-of-war", "GOD OF WAR", "Santa Monica Studio", "Action Adventure", 92, 4891, 2018, "1593500", "A father and son learn what the gods left unsaid.", false, List.of("Steam", "PlayStation")),
             game("hollow-knight", "HOLLOW KNIGHT", "Team Cherry", "Metroidvania", 91, 3981, 2017, "367520", "A kingdom beneath the earth, quiet enough to hear it breathe.", false, List.of("Steam", "GOG", "Nintendo"))
-        ));
+        )); 
     }
 
     private Game game(String id, String name, String studio, String genre, int score, long reviews, int year,
