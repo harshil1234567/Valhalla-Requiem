@@ -36,6 +36,8 @@ public class Game {
     private String cover;
     @Column(length = 500)
     private String excerpt;
+    @Column(length = 5000)
+    private String description;
     @Column(nullable = false)
     private boolean featured;
     @ElementCollection(fetch = FetchType.EAGER)
@@ -46,7 +48,8 @@ public class Game {
     protected Game() { }
 
     public Game(String id, String name, String studio, String genre, int score, long reviews, int year,
-            String steamAppId, String art, String cover, String excerpt, boolean featured, List<String> platforms) {
+            String steamAppId, String art, String cover, String excerpt, String description,
+            boolean featured, List<String> platforms) {
         this.id = id;
         this.name = name;
         this.studio = studio;
@@ -58,6 +61,7 @@ public class Game {
         this.art = art;
         this.cover = cover;
         this.excerpt = excerpt;
+        this.description = description;
         this.featured = featured;
         this.platforms = new ArrayList<>(platforms);
     }
@@ -72,6 +76,7 @@ public class Game {
     public String getArt() { return art; }
     public String getCover() { return cover; }
     public String getExcerpt() { return excerpt; }
+    public String getDescription() { return description; }
     public boolean isFeatured() { return featured; }
     public List<String> getPlatforms() { return platforms; }
     public String getSteamAppId() { return steamAppId; }

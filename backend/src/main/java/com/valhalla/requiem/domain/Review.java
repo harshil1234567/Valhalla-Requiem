@@ -16,7 +16,7 @@ public class Review {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     @Column(name = "steam_id", nullable = false, length = 20)
-    private String steamId;
+    private String reviewerId;
     @Column(name = "game_id", nullable = false)
     private String gameId;
     @Column(nullable = false)
@@ -28,8 +28,8 @@ public class Review {
 
     protected Review() { }
 
-    public Review(String steamId, String gameId, int rating, String body) {
-        this.steamId = steamId;
+    public Review(String reviewerId, String gameId, int rating, String body) {
+        this.reviewerId = reviewerId;
         this.gameId = gameId;
         this.rating = rating;
         this.body = body;
