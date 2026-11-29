@@ -400,6 +400,19 @@ body {
   line-height: 1.5;
 }
 
+.submitted-review > strong {
+  display: block;
+  margin-top: 12px;
+  color: #d2ad70;
+  font: 600 25px var(--display);
+}
+
+.submitted-review > p:not(.anonymous-review-note) {
+  color: #c5ccc5;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
 @media (max-width: 720px) {
   .detail-backdrop {
     padding: 8px;

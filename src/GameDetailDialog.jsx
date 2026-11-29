@@ -4,6 +4,7 @@ import { ArrowRight, CalendarDays, ExternalLink, Gamepad2, Star, X } from 'lucid
 function GameDetailDialog({ game, existingReview, onClose, onSubmitReview }) {
   const [rating, setRating] = useState(existingReview?.rating || 0);
   const [reviewText, setReviewText] = useState(existingReview?.body || '');
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     const onKeyDown = (event) => {
@@ -13,10 +14,16 @@ function GameDetailDialog({ game, existingReview, onClose, onSubmitReview }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
-  const submit = (event) => {
+  const submit = async (event) => {
     event.preventDefault();
-    if (!rating) return;
-    onSubmitReview({ rating, body: reviewText.trim(), createdAt: new Date().toISOString() });
+    if (!rating || submitting) return;
+    setSubmitting(true);
+    try {
+      await onSubmitReview({ rating, body: reviewText.trim(), createdAt: new Date().toISOString() });
+    } catch (error) {
+      setSubmitting(false);
+      throw error;
+    }
   };
 
   return (
@@ -56,15 +63,26 @@ function GameDetailDialog({ game, existingReview, onClose, onSubmitReview }) {
             <div className="detail-score"><span>HALL SCORE</span><strong>{game.score}<small>/100</small></strong><p><Star size={13} fill="currentColor" /> {game.reviews.toLocaleString()} ratings</p></div>
             <div className="detail-platforms"><span>AVAILABLE ON</span><div>{game.platforms.map((platform) => <i key={platform}>{platform}</i>)}</div></div>
             <a className="official-link" href={`https://store.steampowered.com/app/${game.appId}/`} target="_blank" rel="noreferrer">View Steam page <ExternalLink size={13} /></a>
-            <form className="detail-review-form" onSubmit={submit}>
-              <div className="dialog-eyebrow">{existingReview ? 'UPDATE YOUR ANONYMOUS REVIEW' : 'ANONYMOUS REVIEW'}</div>
-              <label className="form-label">Your rating <span>OUT OF 10</span></label>
-              <div className="rating-picker" role="group" aria-label="Choose a rating out of ten">{Array.from({ length: 10 }, (_, index) => <button type="button" key={index} className={rating > index ? 'rating-dot picked' : 'rating-dot'} onClick={() => setRating(index + 1)} aria-label={`Rate ${index + 1} out of 10`}>{rating > index ? <Star size={18} fill="currentColor" /> : <Star size={18} />}</button>)}</div>
-              <label className="form-label" htmlFor="review-body">Your testimony <span>OPTIONAL</span></label>
-              <textarea id="review-body" value={reviewText} onChange={(event) => setReviewText(event.target.value)} maxLength={1500} placeholder="What will you remember about this journey?" rows="5" />
-              <p className="anonymous-review-note">No name or account is collected. Browser-only save is used if the review service is offline.</p>
-              <div className="form-bottom"><span>{reviewText.length}/1500</span><button className="primary-button" type="submit" disabled={!rating}>{existingReview ? 'Update review' : 'Save review'} <ArrowRight size={15} /></button></div>
-            </form>
+            {existingReview ? (
+              <div className="detail-review-form submitted-review">
+                <div className="dialog-eyebrow">REVIEW ALREADY SUBMITTED</div>
+                {existingReview.rating > 0 ? <strong>{existingReview.rating}/10</strong> : (
+                  <p>This browser has already submitted a review for this game.</p>
+                )}
+                {existingReview.body && <p>{existingReview.body}</p>}
+                <p className="anonymous-review-note">One review per game is allowed for this browser. Reviews cannot be edited or submitted again.</p>
+              </div>
+            ) : (
+              <form className="detail-review-form" onSubmit={submit}>
+                <div className="dialog-eyebrow">ANONYMOUS REVIEW</div>
+                <label className="form-label">Your rating <span>OUT OF 10</span></label>
+                <div className="rating-picker" role="group" aria-label="Choose a rating out of ten">{Array.from({ length: 10 }, (_, index) => <button type="button" key={index} className={rating > index ? 'rating-dot picked' : 'rating-dot'} onClick={() => setRating(index + 1)} aria-label={`Rate ${index + 1} out of 10`} disabled={submitting}>{rating > index ? <Star size={18} fill="currentColor" /> : <Star size={18} />}</button>)}</div>
+                <label className="form-label" htmlFor="review-body">Your testimony <span>OPTIONAL</span></label>
+                <textarea id="review-body" value={reviewText} onChange={(event) => setReviewText(event.target.value)} maxLength={1500} placeholder="What will you remember about this journey?" rows="5" disabled={submitting} />
+                <p className="anonymous-review-note">No name or account is collected. One review per game is allowed for this browser.</p>
+                <div className="form-bottom"><span>{reviewText.length}/1500</span><button className="primary-button" type="submit" disabled={!rating || submitting}>{submitting ? 'Saving...' : 'Save review'} <ArrowRight size={15} /></button></div>
+              </form>
+            )}
           </aside>
         </div>
       </section>

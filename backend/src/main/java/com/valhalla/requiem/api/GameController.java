@@ -6,6 +6,7 @@ import com.valhalla.requiem.repository.GameRepository;
 import com.valhalla.requiem.repository.ReviewRepository;
 import java.util.List;
 import java.util.Map;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -44,13 +45,22 @@ public class GameController {
         if (reviewerId == null || !reviewerId.matches("[a-f0-9]{20}")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "An anonymous reviewer ID is required");
         }
-        Game game = games.findById(gameId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Game not found"));
+        if (gameId == null || !gameId.matches("[a-z0-9]+(?:-[a-z0-9]+)*")) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Game not found");
+        }
+        Game game = games.findById(gameId).orElse(null);
         if (reviews.existsByReviewerIdAndGameId(reviewerId, gameId)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This browser has already reviewed this game");
         }
-        reviews.save(new Review(reviewerId, gameId, request.rating(), request.body() == null ? "" : request.body().trim()));
-        game.addRating(request.rating());
-        games.save(game);
+        try {
+            reviews.save(new Review(reviewerId, gameId, request.rating(), request.body() == null ? "" : request.body().trim()));
+        } catch (DataIntegrityViolationException exception) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This browser has already reviewed this game", exception);
+        }
+        if (game != null) {
+            game.addRating(request.rating());
+            games.save(game);
+        }
         return Map.of("status", "inscribed");
     }
 

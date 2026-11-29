@@ -73,6 +73,11 @@ function App() {
   };
 
   const submitReview = async (gameId, review) => {
+    if (anonymousReviews[gameId]) {
+      setNotice('This browser has already used its one review for this game.');
+      return;
+    }
+
     let synced = false;
     try {
       const response = await fetch(`/api/games/${gameId}/reviews`, {
@@ -81,7 +86,18 @@ function App() {
         body: JSON.stringify({ rating: review.rating, body: review.body, reviewerId: getReviewerId() }),
       });
       if (response.status === 409) {
+        const alreadyReviewed = {
+          ...anonymousReviews,
+          [gameId]: { rating: 0, body: '', synced: true, alreadySubmitted: true },
+        };
+        setAnonymousReviews(alreadyReviewed);
+        try {
+          window.localStorage.setItem(REVIEW_STORAGE_KEY, JSON.stringify(alreadyReviewed));
+        } catch {
+          // Keep the server-side duplicate decision even when browser storage is unavailable.
+        }
         setNotice('A review for this game has already been submitted from this browser.');
+        setDialogGame(null);
         return;
       }
       synced = response.ok && response.headers.get('content-type')?.includes('application/json');
@@ -125,7 +141,7 @@ function App() {
           <a className="nav-link" href="#about" onClick={() => setMobileNavOpen(false)}>The oath</a>
         </nav>
         <div className="top-actions">
-          <span className="online-indicator"><i /> 20 WORLDS IN THE HALL</span>
+          <span className="online-indicator"><i /> {catalogGames.length} WORLDS IN THE HALL</span>
         </div>
       </header>
 
@@ -150,7 +166,7 @@ function App() {
             <span className="plate-reviews">{featured.reviews.toLocaleString()} ratings</span>
             <span className="plate-notch" />
           </div>
-          <div className="hero-bottom"><span>01 / 20 — TALES FROM THE HALL</span><span>DESCEND INTO THE HALL <ArrowDown size={13} /></span></div>
+          <div className="hero-bottom"><span>01 / {catalogGames.length} — TALES FROM THE HALL</span><span>DESCEND INTO THE HALL <ArrowDown size={13} /></span></div>
         </section>
 
         <section className="hall-section" id="hall">
@@ -158,7 +174,7 @@ function App() {
             <div>
               <div className="eyebrow muted"><span className="rune-rule" /> A HAND-CURATED COLLECTION <span className="rune-rule" /></div>
               <h2>The great hall</h2>
-              <p className="section-subtitle">Twenty hand-picked games, with details ready to explore.</p>
+              <p className="section-subtitle">One hundred hand-picked games, with details ready to explore.</p>
             </div>
             <div className="section-count"><span>{String(filteredGames.length).padStart(2, '0')}</span><small>TALES<br />ON THE WALL</small></div>
           </div>
@@ -171,7 +187,7 @@ function App() {
           </div>
 
           {filteredGames.length === 0 ? <div className="empty-state"><Compass size={24} /><h3>No saga found</h3><p>Try another title, studio, or genre.</p></div> : <div className="game-grid">
-            {filteredGames.map((game, index) => <article className="game-card" key={game.id} style={{ '--card-delay': `${index * 45}ms` }}>
+            {filteredGames.map((game, index) => <article className="game-card" key={game.id} style={{ '--card-delay': `${Math.min(index, 8) * 45}ms` }}>
               <button className="game-art" style={{ backgroundImage: `linear-gradient(180deg, transparent 35%, rgba(16,19,18,.84) 100%), url("${game.cover}")` }} onClick={() => openGameDetails(game)} aria-label={`View details for ${game.name}`}>
                 <span className="art-index">{String(index + 1).padStart(2, '0')}</span>
                 <span className="art-genre">{game.genre.toUpperCase()}</span>
@@ -197,6 +213,7 @@ function App() {
       <footer className="site-footer"><a className="brand footer-brand" href="#top"><span className="brand-mark">ᛉ</span><span><strong>VALHALLA</strong><small>REQUIEM</small></span></a><span>THE STORIES END. THE RECORD REMAINS.</span><span>BUILT FOR THOSE WHO PLAY.</span></footer>
 
       {dialogGame && <GameDetailDialog
+        key={dialogGame.id}
         game={dialogGame}
         existingReview={anonymousReviews[dialogGame.id]}
         onClose={() => setDialogGame(null)}
