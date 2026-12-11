@@ -248,6 +248,61 @@ body {
   white-space: pre-line;
 }
 
+.community-reviews {
+  margin: 24px 0;
+  padding: 16px 0;
+  border-top: 1px solid rgba(187, 200, 188, .18);
+  border-bottom: 1px solid rgba(187, 200, 188, .18);
+}
+
+.community-review-status {
+  margin: 13px 0 0;
+  color: #aeb7af;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.community-review-list {
+  display: grid;
+  gap: 12px;
+  max-height: 330px;
+  overflow-y: auto;
+  margin-top: 12px;
+  padding-right: 5px;
+}
+
+.community-review {
+  padding: 12px;
+  border: 1px solid rgba(187, 200, 188, .15);
+  background: rgba(15, 20, 18, .45);
+}
+
+.community-review > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  color: #e4e6de;
+  font-size: 10px;
+}
+
+.community-review > div span {
+  color: #d2ad70;
+  font: 10px var(--mono);
+}
+
+.community-review p {
+  margin: 10px 0;
+  color: #c5ccc5;
+  font-size: 10px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+
+.community-review time {
+  color: #9ca79f;
+  font: 8px var(--mono);
+}
+
 .credits-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

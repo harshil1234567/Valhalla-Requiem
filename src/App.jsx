@@ -1,22 +1,33 @@
 import { useEffect, useState } from 'react';
 import { ArrowDown, ArrowRight, Compass, Menu, Search, Star, X } from 'lucide-react';
 import GameDetailDialog from './GameDetailDialog.jsx';
+import { apiUrl } from './api.js';
 import { categories, games as catalogGames } from './games.js';
 
-const REVIEW_STORAGE_KEY = 'valhalla-anonymous-reviews';
+const REVIEW_STORAGE_KEY = 'valhalla-published-reviews-v1';
 const REVIEWER_ID_STORAGE_KEY = 'valhalla-anonymous-reviewer-id';
 
 function getReviewerId() {
+  let saved;
   try {
-    const saved = window.localStorage.getItem(REVIEWER_ID_STORAGE_KEY);
-    if (saved && /^[a-f0-9]{20}$/.test(saved)) return saved;
-    const bytes = window.crypto.getRandomValues(new Uint8Array(10));
-    const reviewerId = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
-    window.localStorage.setItem(REVIEWER_ID_STORAGE_KEY, reviewerId);
-    return reviewerId;
+    saved = window.localStorage.getItem(REVIEWER_ID_STORAGE_KEY);
   } catch {
-    return Array.from(window.crypto.getRandomValues(new Uint8Array(10)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+    throw new Error('Browser storage is required to keep the anonymous reviewer ID consistent.');
   }
+  if (saved && /^[a-f0-9]{20}$/.test(saved)) return saved;
+  let bytes;
+  try {
+    bytes = window.crypto.getRandomValues(new Uint8Array(10));
+  } catch {
+    throw new Error('Secure browser randomness is required to create an anonymous reviewer ID.');
+  }
+  const reviewerId = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  try {
+    window.localStorage.setItem(REVIEWER_ID_STORAGE_KEY, reviewerId);
+  } catch {
+    throw new Error('Browser storage is required to keep the anonymous reviewer ID consistent.');
+  }
+  return reviewerId;
 }
 
 function readSavedReviews() {
@@ -38,7 +49,7 @@ function App() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   useEffect(() => {
-    fetch('/api/games')
+    fetch(apiUrl('/api/games'))
       .then((response) => response.ok ? response.json() : null)
       .then((serverGames) => {
         if (!Array.isArray(serverGames)) return;
@@ -51,15 +62,7 @@ function App() {
       .catch(() => {});
   }, []);
 
-  const games = catalog.map((game) => {
-    const ownReview = anonymousReviews[game.id];
-    if (!ownReview || ownReview.synced) return game;
-    return {
-      ...game,
-      score: Math.round((game.score * game.reviews + ownReview.rating * 10) / (game.reviews + 1)),
-      reviews: game.reviews + 1,
-    };
-  });
+  const games = catalog;
   const featured = games.find((game) => game.featured) || games[0];
   const filteredGames = games.filter((game) => {
     const matchesCategory = activeCategory === 'All sagas' || game.genre === activeCategory;
@@ -78,12 +81,20 @@ function App() {
       return;
     }
 
-    let synced = false;
+    let reviewerId;
     try {
-      const response = await fetch(`/api/games/${gameId}/reviews`, {
+      reviewerId = getReviewerId();
+    } catch {
+      setNotice('Enable browser storage to submit a review. It keeps your anonymous reviewer ID consistent.');
+      return false;
+    }
+
+    let response;
+    try {
+      response = await fetch(apiUrl(`/api/games/${gameId}/reviews`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rating: review.rating, body: review.body, reviewerId: getReviewerId() }),
+        body: JSON.stringify({ rating: review.rating, body: review.body, reviewerId }),
       });
       if (response.status === 409) {
         const alreadyReviewed = {
@@ -97,33 +108,41 @@ function App() {
           // Keep the server-side duplicate decision even when browser storage is unavailable.
         }
         setNotice('A review for this game has already been submitted from this browser.');
-        setDialogGame(null);
-        return;
+        return false;
       }
-      synced = response.ok && response.headers.get('content-type')?.includes('application/json');
     } catch {
-      synced = false;
+      setNotice('The review service is unavailable. Your review was not published; try again when the service is online.');
+      return false;
     }
 
-    const savedReview = { ...review, synced };
+    if (!response.ok) {
+      setNotice(`The review could not be published (server returned ${response.status}). Please try again.`);
+      return false;
+    }
+
+    const savedReview = { ...review, synced: true };
     const nextReviews = { ...anonymousReviews, [gameId]: savedReview };
     setAnonymousReviews(nextReviews);
+    let browserCacheSaved = true;
     try {
       window.localStorage.setItem(REVIEW_STORAGE_KEY, JSON.stringify(nextReviews));
     } catch {
-      if (!synced) setNotice('Your review was added for this session, but browser storage is unavailable.');
+      browserCacheSaved = false;
     }
-    if (synced) {
-      setCatalog((current) => current.map((game) => game.id === gameId ? {
-        ...game,
-        score: Math.round((game.score * game.reviews + review.rating * 10) / (game.reviews + 1)),
-        reviews: game.reviews + 1,
-      } : game));
-      setNotice('Your anonymous review was saved.');
-    } else {
-      setNotice('Your anonymous review is saved in this browser only.');
+    const currentGame = catalog.find((game) => game.id === gameId);
+    if (currentGame) {
+      const score = Math.round((currentGame.score * currentGame.reviews + review.rating * 10) / (currentGame.reviews + 1));
+      setCatalog((current) => current.map((game) => game.id === gameId
+        ? { ...game, score, reviews: game.reviews + 1 }
+        : game));
+      setDialogGame((current) => current?.id === gameId
+        ? { ...current, score, reviews: currentGame.reviews + 1 }
+        : current);
     }
-    setDialogGame(null);
+    setNotice(browserCacheSaved
+      ? 'Your review was published for everyone to see.'
+      : 'Your review was published. The server will prevent duplicate submissions from this browser.');
+    return true;
   };
 
   return (
@@ -161,7 +180,7 @@ function App() {
           </div>
           <div className="hero-plate">
             <span className="plate-label">THE HALL'S CALL</span>
-            <strong>{String(featured.score)}<small>/100</small></strong>
+            <strong>{featured.reviews ? String(featured.score) : '—'}<small>{featured.reviews ? '/100' : ' UNRATED'}</small></strong>
             <span className="plate-title">{featured.name}</span>
             <span className="plate-reviews">{featured.reviews.toLocaleString()} ratings</span>
             <span className="plate-notch" />
@@ -196,7 +215,7 @@ function App() {
               </button>
               <div className="game-meta">
                 <div><span className="game-genre">{game.genre} <i /> {game.year}</span><h3>{game.name}</h3><p>{game.excerpt}</p></div>
-                <div className="score-block"><strong>{game.score}</strong><span>HALL SCORE</span></div>
+                <div className="score-block"><strong>{game.reviews ? game.score : '—'}</strong><span>{game.reviews ? 'HALL SCORE' : 'UNRATED'}</span></div>
               </div>
               <div className="card-footer"><span><Star size={13} fill="currentColor" /> {game.reviews.toLocaleString()} ratings</span><button onClick={() => openGameDetails(game)}>Game details <ArrowRight size={13} /></button></div>
             </article>)}

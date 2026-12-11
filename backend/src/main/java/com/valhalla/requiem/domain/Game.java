@@ -81,6 +81,11 @@ public class Game {
     public List<String> getPlatforms() { return platforms; }
     public String getSteamAppId() { return steamAppId; }
 
+    public void setRatingSummary(long reviewCount, int averageScore) {
+        reviews = reviewCount;
+        score = reviewCount == 0 ? 0 : averageScore;
+    }
+
     public void addRating(int rating) {
         score = (int) Math.round(((double) score * reviews + (double) rating * 10) / (reviews + 1));
         reviews++;

@@ -35,4 +35,9 @@ public class Review {
         this.body = body;
         this.createdAt = Instant.now();
     }
+
+    public String getGameId() { return gameId; }
+    public int getRating() { return rating; }
+    public String getBody() { return body; }
+    public Instant getCreatedAt() { return createdAt; }
 }

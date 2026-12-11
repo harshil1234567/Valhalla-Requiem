@@ -39,6 +39,13 @@
                     game.getYear(), game.getArt(), game.getCover(), game.getSteamAppId());
         }
 
+        @GetMapping("/games/{gameId}/reviews")
+        public List<PublicReview> getReviews(@PathVariable String gameId) {
+            return reviews.findTop100ByGameIdOrderByCreatedAtDesc(gameId).stream()
+                    .map(review -> new PublicReview(review.getRating(), review.getBody(), review.getCreatedAt()))
+                    .toList();
+        }
+
         @PostMapping("/games/{gameId}/reviews")
         public Map<String, String> createReview(@PathVariable String gameId, @RequestBody ReviewRequest request) {
             String reviewerId = request.reviewerId();
@@ -53,7 +60,7 @@
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "This browser has already reviewed this game");
             }
             try {
-                reviews.save(new Review(reviewerId, gameId, request.rating(), request.body() == null ? "" : request.body().trim()));
+                reviews.saveAndFlush(new Review(reviewerId, gameId, request.rating(), request.body() == null ? "" : request.body().trim()));
             } catch (DataIntegrityViolationException exception) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "This browser has already reviewed this game", exception);
             }
@@ -73,4 +80,6 @@
 
         public record GameDetails(String name, String shortDescription, String description, String genre,
                 int releaseDate, String headerImage, String coverImage, String appId) { }
+
+        public record PublicReview(int rating, String body, java.time.Instant createdAt) { }
     }

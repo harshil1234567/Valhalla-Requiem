@@ -1,6 +1,7 @@
 package com.valhalla.requiem.api;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -41,14 +42,14 @@ class GameControllerTest {
                 () -> controller.createReview("elden-ring", new GameController.ReviewRequest(8, "Good", REVIEWER_ID)));
 
         assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
-        verify(reviews, never()).save(any(Review.class));
+        verify(reviews, never()).saveAndFlush(any(Review.class));
     }
 
     @Test
     void mapsConcurrentDuplicateInsertToConflict() {
         when(games.findById("elden-ring")).thenReturn(Optional.of(org.mockito.Mockito.mock(Game.class)));
         when(reviews.existsByReviewerIdAndGameId(REVIEWER_ID, "elden-ring")).thenReturn(false);
-        when(reviews.save(any(Review.class))).thenThrow(new DataIntegrityViolationException("duplicate"));
+        when(reviews.saveAndFlush(any(Review.class))).thenThrow(new DataIntegrityViolationException("duplicate"));
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class,
                 () -> controller.createReview("elden-ring", new GameController.ReviewRequest(8, "Good", REVIEWER_ID)));
@@ -66,7 +67,20 @@ class GameControllerTest {
                 new GameController.ReviewRequest(8, "Good", REVIEWER_ID));
 
         assertEquals("inscribed", result.get("status"));
-        verify(reviews).save(any(Review.class));
+        verify(reviews).saveAndFlush(any(Review.class));
         verify(games, never()).save(any(Game.class));
+    }
+
+    @Test
+    void exposesCommunityReviewsWithoutReviewerIdentity() {
+        when(reviews.findTop100ByGameIdOrderByCreatedAtDesc("elden-ring"))
+                .thenReturn(java.util.List.of(new Review(REVIEWER_ID, "elden-ring", 9, "A memorable journey")));
+
+        var result = controller.getReviews("elden-ring");
+
+        assertEquals(1, result.size());
+        assertEquals(9, result.get(0).rating());
+        assertEquals("A memorable journey", result.get(0).body());
+        assertNotNull(result.get(0).createdAt());
     }
 }
