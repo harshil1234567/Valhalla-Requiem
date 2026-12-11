@@ -117,7 +117,9 @@ function App() {
 
     if (!response.ok) {
       setNotice(response.status === 404
-        ? 'The review API route was not found. Configure BACKEND_URL for the deployed Vercel app and redeploy it.'
+        ? 'The review API route is missing from this Vercel deployment. Redeploy the latest API route files.'
+        : response.status === 503
+          ? 'The review backend is not configured. Set BACKEND_URL in Vercel to the public Spring Boot backend URL, then redeploy.'
         : `The review could not be published (server returned ${response.status}). Please try again.`);
       return false;
     }
