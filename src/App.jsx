@@ -116,7 +116,9 @@ function App() {
     }
 
     if (!response.ok) {
-      setNotice(`The review could not be published (server returned ${response.status}). Please try again.`);
+      setNotice(response.status === 404
+        ? 'The review API route was not found. Configure BACKEND_URL for the deployed Vercel app and redeploy it.'
+        : `The review could not be published (server returned ${response.status}). Please try again.`);
       return false;
     }
 
